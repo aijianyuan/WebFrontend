@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>城市运行指挥大屏</title>
+  <style>
+    :root {
+      --bg: #05131b;
+      --bg-soft: #0b1f2c;
+      --panel: rgba(7, 22, 31, 0.76);
+      --panel-strong: rgba(10, 28, 39, 0.9);
+      --line: rgba(115, 226, 217, 0.18);
+      --line-strong: rgba(115, 226, 217, 0.52);
+      --text: #e8fff9;
+      --muted: #84a9a9;
+      --accent: #73e2d9;
+      --accent-2: #f3b562;
+      --accent-3: #ff7d6b;
+      --shadow: 0 24px 64px rgba(0, 0, 0, 0.34);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(circle at top left, rgba(115, 226, 217, 0.16), transparent 28%),
+        radial-gradient(circle at 85% 0%, rgba(243, 181, 98, 0.12), transparent 22%),
+        linear-gradient(135deg, #07141d 0%, #041017 48%, #02090e 100%);
+      color: var(--text);
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+      overflow-x: hidden;
+    }
+
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    body::before {
+      background-image:
+        linear-gradient(rgba(115, 226, 217, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(115, 226, 217, 0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      mask-image: radial-gradient(circle at center, black 38%, transparent 94%);
+    }
+
+    body::after {
+      background:
+        linear-gradient(180deg, transparent 0%, rgba(115, 226, 217, 0.1) 50%, transparent 100%);
+      transform: translateY(-100%);
+      animation: scanner 11s linear infinite;
+      opacity: 0.5;
+    }
+
+    @keyframes scanner {
+      to {
+        transform: translateY(100%);
+      }
+    }
+
+    .screen {
+      width: min(100vw, 1920px);
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 18px;
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 16px;
+    }
+
+    .frame {
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(8, 24, 34, 0.88), rgba(4, 15, 22, 0.76));
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .frame::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 1px solid rgba(255, 255, 255, 0.03);
+      pointer-events: none;
+    }
+
+    .frame::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.8;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: 320px 1fr 340px;
+      gap: 16px;
+      align-items: center;
+      padding: 16px 18px;
+      clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px));
+    }
+
+    .eyebrow,
+    .meta,
+    .label,
+    .tiny {
+      color: var(--muted);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .brand h1 {
+      margin: 6px 0 0;
+      font-size: clamp(28px, 2.8vw, 40px);
+      letter-spacing: 0.14em;
+    }
+
+    .headline {
+      text-align: center;
+    }
+
+    .clock {
+      font-size: clamp(24px, 2.2vw, 34px);
+      font-weight: 700;
+      color: var(--accent);
+      text-shadow: 0 0 20px rgba(115, 226, 217, 0.28);
+    }
+
+    .headline strong {
+      display: block;
+      margin-top: 8px;
+      font-size: clamp(18px, 1.8vw, 24px);
+      font-weight: 600;
+      letter-spacing: 0.08em;
+    }
+
+    .meta {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      background: rgba(115, 226, 217, 0.06);
+    }
+
+    .chip i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px rgba(115, 226, 217, 0.9);
+      display: inline-block;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .metric {
+      padding: 16px 18px;
+      position: relative;
+    }
+
+    .metric strong {
+      display: block;
+      margin: 10px 0 6px;
+      font-size: clamp(26px, 2.2vw, 38px);
+      letter-spacing: 0.06em;
+    }
+
+    .metric .delta {
+      font-size: 13px;
+      color: var(--accent);
+    }
+
+    .metric .delta.warn {
+      color: var(--accent-2);
+    }
+
+    .metric .delta.alert {
+      color: var(--accent-3);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 340px minmax(0, 1fr) 340px;
+      gap: 16px;
+      min-height: 0;
+    }
+
+    .column,
+    .center {
+      display: grid;
+      gap: 16px;
+      min-height: 0;
+    }
+
+    .panel {
+      padding: 14px 16px 16px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 15px;
+      letter-spacing: 0.14em;
+      font-weight: 600;
+    }
+
+    .hero {
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+
+    .map-area {
+      position: relative;
+      min-height: 420px;
+      border: 1px solid rgba(115, 226, 217, 0.14);
+      background:
+        radial-gradient(circle at 50% 50%, rgba(115, 226, 217, 0.12), transparent 28%),
+        linear-gradient(rgba(115, 226, 217, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(115, 226, 217, 0.06) 1px, transparent 1px),
+        linear-gradient(180deg, rgba(5, 19, 27, 0.5), rgba(5, 19, 27, 0.9));
+      background-size: auto, 46px 46px, 46px 46px, auto;
+      overflow: hidden;
+    }
+
+    .map-area::before {
+      content: "";
+      position: absolute;
+      inset: 9% 14%;
+      border: 1px solid rgba(115, 226, 217, 0.16);
+      transform: skew(-18deg);
+      opacity: 0.6;
+    }
+
+    .sector {
+      position: absolute;
+      border: 1px solid rgba(115, 226, 217, 0.2);
+      background: rgba(115, 226, 217, 0.04);
+      backdrop-filter: blur(2px);
+    }
+
+    .sector span {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+
+    .node,
+    .pulse,
+    .route {
+      position: absolute;
+      transform: translate(-50%, -50%);
+    }
+
+    .node {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 18px rgba(115, 226, 217, 0.8);
+      z-index: 2;
+    }
+
+    .pulse {
+      border: 1px solid rgba(115, 226, 217, 0.56);
+      border-radius: 50%;
+      animation: pulse 3.8s ease-out infinite;
+    }
+
+    @keyframes pulse {
+      0% {
+        width: 12px;
+        height: 12px;
+        opacity: 0.88;
+      }
+      100% {
+        width: 136px;
+        height: 136px;
+        opacity: 0;
+      }
+    }
+
+    .route {
+      height: 2px;
+      transform-origin: left center;
+      background: linear-gradient(90deg, rgba(115, 226, 217, 0.8), transparent);
+      opacity: 0.72;
+    }
+
+    .callout {
+      position: absolute;
+      min-width: 126px;
+      padding: 10px 12px;
+      border: 1px solid rgba(115, 226, 217, 0.22);
+      background: rgba(5, 18, 25, 0.84);
+      box-shadow: 0 14px 24px rgba(0, 0, 0, 0.25);
+      z-index: 3;
+    }
+
+    .callout strong {
+      display: block;
+      margin-top: 4px;
+      font-size: 20px;
+      color: var(--accent);
+    }
+
+    .hero-footer {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .focus {
+      padding: 12px 14px;
+      border: 1px solid rgba(115, 226, 217, 0.16);
+      background: rgba(115, 226, 217, 0.04);
+    }
+
+    .focus strong {
+      display: block;
+      margin-top: 8px;
+      font-size: 22px;
+    }
+
+    .line-chart,
+    .bar-chart {
+      width: 100%;
+      height: 220px;
+    }
+
+    svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .axis-labels {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .risk-list,
+    .log-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .risk-item,
+    .log-item {
+      display: grid;
+      grid-template-columns: 14px 1fr auto;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed rgba(115, 226, 217, 0.12);
+    }
+
+    .risk-dot,
+    .log-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .ok { background: var(--accent); }
+    .warn { background: var(--accent-2); }
+    .alert { background: var(--accent-3); }
+
+    .bars {
+      display: grid;
+      gap: 12px;
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 84px 1fr 46px;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .track {
+      height: 9px;
+      background: rgba(115, 226, 217, 0.08);
+      overflow: hidden;
+    }
+
+    .fill {
+      height: 100%;
+      background: linear-gradient(90deg, rgba(243, 181, 98, 0.82), rgba(115, 226, 217, 0.95));
+      box-shadow: 0 0 14px rgba(115, 226, 217, 0.24);
+    }
+
+    .gauge-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .gauge {
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      border: 1px solid rgba(115, 226, 217, 0.18);
+      background:
+        radial-gradient(circle at center, rgba(5, 19, 27, 0.96) 0 54%, transparent 55%),
+        conic-gradient(var(--accent) calc(var(--value) * 1%), rgba(115, 226, 217, 0.12) 0);
+    }
+
+    .gauge strong {
+      display: block;
+      font-size: 30px;
+      text-align: center;
+    }
+
+    .gauge span {
+      display: block;
+      margin-top: 4px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .stations {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .station {
+      padding: 12px;
+      border: 1px solid rgba(115, 226, 217, 0.16);
+      background: rgba(115, 226, 217, 0.04);
+    }
+
+    .station strong {
+      display: block;
+      margin-top: 8px;
+      font-size: 22px;
+    }
+
+    .fade-up {
+      opacity: 0;
+      transform: translateY(20px);
+      animation: fadeUp 0.8s ease forwards;
+    }
+
+    .delay-1 { animation-delay: 0.12s; }
+    .delay-2 { animation-delay: 0.24s; }
+    .delay-3 { animation-delay: 0.36s; }
+
+    @keyframes fadeUp {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 1400px) {
+      .metrics {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 960px) {
+      .topbar,
+      .hero-footer,
+      .gauge-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .topbar {
+        text-align: left;
+      }
+
+      .headline,
+      .meta {
+        text-align: left;
+        justify-content: flex-start;
+      }
+
+      .metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .stations {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .screen {
+        padding: 12px;
+      }
+
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+
+      .map-area {
+        min-height: 320px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="screen">
+    <section class="topbar frame fade-up">
+      <div class="brand">
+        <div class="eyebrow">Urban Pulse Command Center</div>
+        <h1>城市运行指挥大屏</h1>
+      </div>
+      <div class="headline">
+        <div class="clock" id="clock">--:--:--</div>
+        <strong>多系统态势融合 / 实时监测 / 协同处置</strong>
+      </div>
+      <div class="meta">
+        <span class="chip"><i></i>系统在线率 99.982%</span>
+        <span class="chip">数据刷新 15s</span>
+        <span class="chip">接入设备 8,412</span>
+      </div>
+    </section>
+
+    <section class="metrics">
+      <article class="metric frame fade-up delay-1">
+        <div class="label">今日告警处置</div>
+        <strong>1,284</strong>
+        <div class="delta">较昨日 +12.6%</div>
+      </article>
+      <article class="metric frame fade-up delay-1">
+        <div class="label">实时客流指数</div>
+        <strong>74.8</strong>
+        <div class="delta">核心商圈保持平稳</div>
+      </article>
+      <article class="metric frame fade-up delay-2">
+        <div class="label">交通通行效率</div>
+        <strong>91.2%</strong>
+        <div class="delta">环线提速 5.4%</div>
+      </article>
+      <article class="metric frame fade-up delay-2">
+        <div class="label">联动工单闭环</div>
+        <strong>94.7%</strong>
+        <div class="delta warn">跨部门协同持续提升</div>
+      </article>
+      <article class="metric frame fade-up delay-3">
+        <div class="label">重点风险事件</div>
+        <strong>08</strong>
+        <div class="delta alert">3 项需优先处理</div>
+      </article>
+    </section>
+
+    <section class="layout">
+      <div class="column">
+        <article class="panel frame fade-up delay-1">
+          <div class="panel-header">
+            <h2>七日态势趋势</h2>
+            <span class="tiny">风险热度</span>
+          </div>
+          <div class="line-chart">
+            <svg id="trendChart" viewBox="0 0 320 220" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="axis-labels" id="trendLabels"></div>
+        </article>
+
+        <article class="panel frame fade-up delay-2">
+          <div class="panel-header">
+            <h2>区域负载分布</h2>
+            <span class="tiny">当前分钟</span>
+          </div>
+          <div class="bars" id="loadBars"></div>
+        </article>
+
+        <article class="panel frame fade-up delay-3">
+          <div class="panel-header">
+            <h2>高优先级事件</h2>
+            <span class="tiny">Top 5</span>
+          </div>
+          <div class="risk-list">
+            <div class="risk-item">
+              <span class="risk-dot alert"></span>
+              <div>北站换乘大厅客流逼近阈值<br><span class="tiny">建议开启疏导分流预案</span></div>
+              <span class="tiny">2 分钟前</span>
+            </div>
+            <div class="risk-item">
+              <span class="risk-dot warn"></span>
+              <div>东城变电节点回传波动<br><span class="tiny">诊断任务已自动派发</span></div>
+              <span class="tiny">6 分钟前</span>
+            </div>
+            <div class="risk-item">
+              <span class="risk-dot ok"></span>
+              <div>南环高架恢复通畅<br><span class="tiny">拥堵指数回落至正常区间</span></div>
+              <span class="tiny">11 分钟前</span>
+            </div>
+            <div class="risk-item">
+              <span class="risk-dot warn"></span>
+              <div>智慧园区温控偏高<br><span class="tiny">建议远程巡检并压缩负载</span></div>
+              <span class="tiny">17 分钟前</span>
+            </div>
+            <div class="risk-item">
+              <span class="risk-dot alert"></span>
+              <div>西区供水压力连续波动<br><span class="tiny">三次触发联动预警</span></div>
+              <span class="tiny">23 分钟前</span>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="center">
+        <article class="panel frame hero fade-up delay-1">
+          <div class="panel-header">
+            <h2>全城态势总览</h2>
+            <span class="tiny">人流 / 交通 / 能源 / 安防</span>
+          </div>
+          <div class="map-area" id="mapArea">
+            <div class="sector" style="left:8%;top:13%;width:24%;height:26%;"><span>北站枢纽</span></div>
+            <div class="sector" style="left:34%;top:20%;width:24%;height:32%;"><span>中央商务区</span></div>
+            <div class="sector" style="left:62%;top:14%;width:22%;height:26%;"><span>东部智谷</span></div>
+            <div class="sector" style="left:20%;top:54%;width:28%;height:24%;"><span>南城生活带</span></div>
+            <div class="sector" style="left:56%;top:52%;width:26%;height:22%;"><span>西区制造港</span></div>
+            <div class="callout" style="left:8%;top:10%;">
+              <div class="tiny">联动工单</div>
+              <strong>2,436</strong>
+            </div>
+            <div class="callout" style="right:8%;top:12%;">
+              <div class="tiny">资源调度时延</div>
+              <strong>1.8s</strong>
+            </div>
+            <div class="callout" style="left:38%;bottom:8%;">
+              <div class="tiny">今日巡检覆盖</div>
+              <strong>87.4%</strong>
+            </div>
+          </div>
+          <div class="hero-footer">
+            <div class="focus">
+              <div class="label">核心站点在线</div>
+              <strong>128 / 132</strong>
+            </div>
+            <div class="focus">
+              <div class="label">交通联动任务</div>
+              <strong>368</strong>
+            </div>
+            <div class="focus">
+              <div class="label">能源负荷峰值</div>
+              <strong>73%</strong>
+            </div>
+            <div class="focus">
+              <div class="label">应急响应中位时长</div>
+              <strong>4.2m</strong>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel frame fade-up delay-2">
+          <div class="panel-header">
+            <h2>业务构成占比</h2>
+            <span class="tiny">当日累计</span>
+          </div>
+          <div class="bar-chart">
+            <svg id="businessChart" viewBox="0 0 480 220" preserveAspectRatio="none"></svg>
+          </div>
+        </article>
+      </div>
+
+      <div class="column">
+        <article class="panel frame fade-up delay-1">
+          <div class="panel-header">
+            <h2>关键模块健康度</h2>
+            <span class="tiny">系统视角</span>
+          </div>
+          <div class="gauge-grid">
+            <div class="gauge" style="--value:92">
+              <div>
+                <strong>92%</strong>
+                <span>采集链路</span>
+              </div>
+            </div>
+            <div class="gauge" style="--value:87">
+              <div>
+                <strong>87%</strong>
+                <span>分析引擎</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel frame fade-up delay-2">
+          <div class="panel-header">
+            <h2>站点效率排行</h2>
+            <span class="tiny">Top 6</span>
+          </div>
+          <div class="stations">
+            <div class="station"><div class="label">A01 北站</div><strong>98.2%</strong><div class="tiny">吞吐 12.4k</div></div>
+            <div class="station"><div class="label">B14 西区</div><strong>96.7%</strong><div class="tiny">事件 214</div></div>
+            <div class="station"><div class="label">C08 中轴</div><strong>95.4%</strong><div class="tiny">响应 1.2s</div></div>
+            <div class="station"><div class="label">D22 东港</div><strong>94.8%</strong><div class="tiny">工单 321</div></div>
+            <div class="station"><div class="label">E05 南城</div><strong>94.1%</strong><div class="tiny">负载 72%</div></div>
+            <div class="station"><div class="label">F11 园区</div><strong>93.6%</strong><div class="tiny">告警 18</div></div>
+          </div>
+        </article>
+
+        <article class="panel frame fade-up delay-3">
+          <div class="panel-header">
+            <h2>值守日志摘要</h2>
+            <span class="tiny">本班次</span>
+          </div>
+          <div class="log-list">
+            <div class="log-item">
+              <span class="log-dot ok"></span>
+              <div>凌晨窗口升级完成<br><span class="tiny">主备切换未产生中断</span></div>
+              <span class="tiny">00:35</span>
+            </div>
+            <div class="log-item">
+              <span class="log-dot ok"></span>
+              <div>跨部门工单流转提速<br><span class="tiny">平均缩短 14 秒</span></div>
+              <span class="tiny">08:20</span>
+            </div>
+            <div class="log-item">
+              <span class="log-dot warn"></span>
+              <div>东区摄像头离线 2 台<br><span class="tiny">已派单现场处理</span></div>
+              <span class="tiny">10:12</span>
+            </div>
+            <div class="log-item">
+              <span class="log-dot alert"></span>
+              <div>午间客流进入峰值区间<br><span class="tiny">建议启用备用通道</span></div>
+              <span class="tiny">12:07</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const trendData = [58, 66, 63, 74, 71, 82, 88];
+    const trendLabels = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+    const loadData = [
+      ["中轴区", 92],
+      ["东城区", 76],
+      ["西枢纽", 81],
+      ["北站片区", 68],
+      ["园区组团", 73]
+    ];
+    const businessLabels = ["交通", "安防", "能源", "园区", "水务", "市政", "环境"];
+    const businessData = [82, 65, 71, 56, 48, 60, 52];
+
+    function updateClock() {
+      const now = new Date();
+      const text = now.toLocaleString("zh-CN", {
+        hour12: false,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      }).replace(/\//g, "-");
+      document.getElementById("clock").textContent = text;
+    }
+
+    function renderTrendChart() {
+      const svg = document.getElementById("trendChart");
+      const labels = document.getElementById("trendLabels");
+      const width = 320;
+      const height = 220;
+      const padding = 20;
+      const max = 100;
+      const stepX = (width - padding * 2) / (trendData.length - 1);
+      const points = trendData.map((value, index) => {
+        const x = padding + index * stepX;
+        const y = height - padding - (value / max) * (height - padding * 2);
+        return [x, y];
+      });
+      const line = points.map((point, index) => `${index === 0 ? "M" : "L"}${point[0]},${point[1]}`).join(" ");
+      const area = `${line} L${points[points.length - 1][0]},${height - padding} L${points[0][0]},${height - padding} Z`;
+
+      const grid = [0, 25, 50, 75, 100].map(level => {
+        const y = height - padding - (level / max) * (height - padding * 2);
+        return `<line x1="${padding}" y1="${y}" x2="${width - padding}" y2="${y}" stroke="rgba(115,226,217,0.16)" stroke-dasharray="4 6" />`;
+      }).join("");
+
+      const dots = points.map(([x, y]) =>
+        `<circle cx="${x}" cy="${y}" r="4.5" fill="#73e2d9" stroke="#05131b" stroke-width="2" />`
+      ).join("");
+
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="trendFill" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stop-color="rgba(115,226,217,0.42)" />
+            <stop offset="100%" stop-color="rgba(115,226,217,0.02)" />
+          </linearGradient>
+        </defs>
+        ${grid}
+        <path d="${area}" fill="url(#trendFill)" />
+        <path d="${line}" fill="none" stroke="#73e2d9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        ${dots}
+      `;
+
+      labels.innerHTML = trendLabels.map(label => `<span>${label}</span>`).join("");
+    }
+
+    function renderLoadBars() {
+      const root = document.getElementById("loadBars");
+      root.innerHTML = loadData.map(([name, value]) => `
+        <div class="bar-row">
+          <span>${name}</span>
+          <div class="track"><div class="fill" style="width:${value}%"></div></div>
+          <span>${value}%</span>
+        </div>
+      `).join("");
+    }
+
+    function renderBusinessChart() {
+      const svg = document.getElementById("businessChart");
+      const width = 480;
+      const height = 220;
+      const baseY = 190;
+      const padding = 18;
+      const barWidth = 38;
+      const gap = 24;
+      const max = 100;
+
+      const grid = [0, 25, 50, 75, 100].map(level => {
+        const y = baseY - (level / max) * 150;
+        return `<line x1="${padding}" y1="${y}" x2="${width - padding}" y2="${y}" stroke="rgba(115,226,217,0.14)" stroke-dasharray="4 6" />`;
+      }).join("");
+
+      const bars = businessData.map((value, index) => {
+        const x = padding + index * (barWidth + gap);
+        const h = (value / max) * 150;
+        const y = baseY - h;
+        return `
+          <rect x="${x}" y="${y}" width="${barWidth}" height="${h}" fill="rgba(115,226,217,0.15)" />
+          <rect x="${x}" y="${y + h * 0.28}" width="${barWidth}" height="${h * 0.72}" fill="rgba(115,226,217,0.88)" />
+          <rect x="${x}" y="${y}" width="${barWidth}" height="${h * 0.28}" fill="#f3b562" />
+          <text x="${x + barWidth / 2}" y="${y - 8}" text-anchor="middle" fill="#e8fff9" font-size="12">${value}%</text>
+          <text x="${x + barWidth / 2}" y="${baseY + 18}" text-anchor="middle" fill="#84a9a9" font-size="11">${businessLabels[index]}</text>
+        `;
+      }).join("");
+
+      svg.innerHTML = `${grid}${bars}`;
+    }
+
+    function renderMap() {
+      const map = document.getElementById("mapArea");
+      const nodes = [
+        { x: 18, y: 24, pulse: true },
+        { x: 34, y: 38, pulse: false },
+        { x: 50, y: 28, pulse: true },
+        { x: 44, y: 62, pulse: false },
+        { x: 66, y: 48, pulse: true },
+        { x: 80, y: 26, pulse: false },
+        { x: 72, y: 68, pulse: false }
+      ];
+      const routes = [
+        [0, 1], [1, 2], [1, 3], [2, 4], [4, 5], [3, 4], [4, 6]
+      ];
+
+      routes.forEach(([from, to]) => {
+        const a = nodes[from];
+        const b = nodes[to];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const route = document.createElement("div");
+        route.className = "route";
+        route.style.left = `${a.x}%`;
+        route.style.top = `${a.y}%`;
+        route.style.width = `${Math.hypot(dx, dy)}%`;
+        route.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+        map.appendChild(route);
+      });
+
+      nodes.forEach((node, index) => {
+        const point = document.createElement("div");
+        point.className = "node";
+        point.style.left = `${node.x}%`;
+        point.style.top = `${node.y}%`;
+        map.appendChild(point);
+
+        if (node.pulse) {
+          const pulse = document.createElement("div");
+          pulse.className = "pulse";
+          pulse.style.left = `${node.x}%`;
+          pulse.style.top = `${node.y}%`;
+          pulse.style.animationDelay = `${index * 0.4}s`;
+          map.appendChild(pulse);
+        }
+      });
+    }
+
+    updateClock();
+    renderTrendChart();
+    renderLoadBars();
+    renderBusinessChart();
+    renderMap();
+    setInterval(updateClock, 1000);
+  </script>
+</body>
+</html>
